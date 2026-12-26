@@ -23,18 +23,56 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=$(gh api repos/wonaren/copy-attach/releases/latest --jq .tag_name)
+          release=$(gh api repos/wonaren/copy-attach/releases/latest)
+          tag=$(jq -r '.tag_name' <<<"$release")
           version=${tag#v}
           current=$(sed -n 's/^  version "\(.*\)"$/\1/p' Casks/copyattach.rb)
           if [ "$version" = "$current" ]; then
             echo "Already at ${version}"
             exit 0
           fi
-          url="https://github.com/wonaren/copy-attach/releases/download/${tag}/CopyAttach-${version}-macos-arm64.dmg"
-          sha=$(curl -fsSL "$url" | shasum -a 256 | cut -d' ' -f1)
-          sed -i "s/^  version \".*\"$/  version \"${version}\"/; s/^  sha256 \".*\"$/  sha256 \"${sha}\"/" Casks/copyattach.rb
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::unexpected release version: ${version}"
+            exit 1
+          fi
+          for arch in arm64 x86_64; do
+            asset="CopyAttach-${version}-macos-${arch}.dmg"
+            if ! jq -e --arg asset "$asset" '.assets[] | select(.name == $asset)' <<<"$release" >/dev/null; then
+              echo "::error::release ${tag} is missing ${asset}"
+              exit 1
+            fi
+          done
+          base="https://github.com/wonaren/copy-attach/releases/download/${tag}"
+          arm_url="${base}/CopyAttach-${version}-macos-arm64.dmg"
+          intel_url="${base}/CopyAttach-${version}-macos-x86_64.dmg"
+          arm_sha=$(curl -fsSL "$arm_url" | shasum -a 256 | cut -d' ' -f1)
+          intel_sha=$(curl -fsSL "$intel_url" | shasum -a 256 | cut -d' ' -f1)
+          sed \
+            -e "s/__VERSION__/${version}/g" \
+            -e "s/__ARM64_SHA256__/${arm_sha}/g" \
+            -e "s/__X86_64_SHA256__/${intel_sha}/g" \
+            .github/copyattach.rb.tmpl > Casks/copyattach.rb
+          cat > README.md <<'EOF'
+          # CopyAttach for Homebrew
+
+          ```sh
+          brew install --cask wonaren/tap/copyattach
+          ```
+
+          Apple Silicon and Intel on macOS 13.3+.
+
+          Source: <https://github.com/wonaren/copy-attach>
+          EOF
+          ruby -c Casks/copyattach.rb
+          test "$(grep -c '^    sha256 "' Casks/copyattach.rb)" -eq 2
+          grep -Fq "sha256 \"${arm_sha}\"" Casks/copyattach.rb
+          grep -Fq "sha256 \"${intel_sha}\"" Casks/copyattach.rb
+          grep -Fq 'on_arm do' Casks/copyattach.rb
+          grep -Fq 'on_intel do' Casks/copyattach.rb
+          grep -Fq 'depends_on macos: :ventura' Casks/copyattach.rb
+          grep -Fq 'MacOSVersion.new("13.3")' Casks/copyattach.rb
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Casks/copyattach.rb
+          git add Casks/copyattach.rb README.md
           git commit -m "copyattach ${version}"
           git push

@@ -1,0 +1,42 @@
+cask "copyattach" do
+  version "__VERSION__"
+
+  on_arm do
+    url "https://github.com/wonaren/copy-attach/releases/download/v#{version}/CopyAttach-#{version}-macos-arm64.dmg"
+    sha256 "__ARM64_SHA256__"
+  end
+
+  on_intel do
+    url "https://github.com/wonaren/copy-attach/releases/download/v#{version}/CopyAttach-#{version}-macos-x86_64.dmg"
+    sha256 "__X86_64_SHA256__"
+  end
+
+  name "CopyAttach"
+  desc "Lightweight clipboard history manager"
+  homepage "https://copyattach.abovepast.shop/"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  auto_updates true
+  depends_on macos: :ventura
+
+  app "CopyAttach.app"
+
+  preflight do
+    if MacOS.full_version < MacOSVersion.new("13.3")
+      raise Cask::CaskError, "CopyAttach requires macOS 13.3 or newer"
+    end
+  end
+
+  uninstall quit: "cc.wonaren.copyattach"
+
+  zap trash: [
+    "~/Library/Application Support/CopyAttach",
+    "~/Library/Caches/cc.wonaren.copyattach",
+    "~/Library/Preferences/cc.wonaren.copyattach.plist",
+    "~/Library/Preferences/com.example.copyattach.plist",
+  ]
+end
