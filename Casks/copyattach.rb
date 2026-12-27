@@ -1,6 +1,6 @@
 cask "copyattach" do
-  version "0.115.2"
-  sha256 "4d91a93c94f22be895c32ae9219a50ba74ce8a2fa844b76aeb808838542368d1"
+  version "0.116.0"
+  sha256 "416fa7ab2db5e26e3a3940dca6d2bab131f56d5ed99f20c2143d02e6641ef0c8"
 
   url "https://github.com/wonaren/copy-attach/releases/download/v#{version}/CopyAttach-#{version}-macos-arm64.dmg"
   name "CopyAttach"
